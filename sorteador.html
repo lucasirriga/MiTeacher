@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteador Acadêmico ✨ - MiTeacher</title>
+    
+    <!-- Google Fonts idêntico ao portal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Link para o mesmo sistema de design do portal -->
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        /* Os estilos principais já vêm do styles.css */
+        
+        body {
+            /* As fontes base já estão em styles.css */
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .academic-card {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            box-shadow: var(--card-shadow);
+        }
+
+        .spinning {
+            animation: blurText 0.15s infinite linear;
+        }
+
+        @keyframes blurText {
+            0% { filter: blur(0px); opacity: 1; }
+            50% { filter: blur(2px); opacity: 0.7; }
+            100% { filter: blur(0px); opacity: 1; }
+        }
+
+        .timer-ring {
+            transition: stroke-dashoffset 1s linear, stroke 0.5s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        /* Overrides customizados para adaptar painéis do tailwind ao tema nativo */
+        .text-slate-900, .text-slate-800, .text-slate-700 { color: var(--text-primary); }
+        .text-slate-600, .text-slate-500, .text-slate-400 { color: var(--text-secondary); }
+        .bg-white, .bg-slate-50, .bg-slate-100 { background: var(--bg-base); }
+        .border-slate-200, .border-slate-100, .border-slate-300 { border-color: var(--border-glass); }
+        
+        .timer-accent { stroke: var(--accent-color); }
+        .bg-accent { background: var(--accent-color); color: white; }
+    </style>
+</head>
+<body id="app-body" class="light-theme">
+
+    <!-- Elementos de Background Dinâmico do Portal -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <!-- Top Bar para voltar -->
+    <div class="absolute top-8 left-8 z-50 flex gap-4">
+        <a href="index.html" class="glass-panel flex items-center gap-2 p-3 text-secondary hover:text-accent-color transition-all" style="text-decoration: none; border-radius: 12px; color: var(--text-secondary);">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            <span class="text-sm font-bold">Voltar ao Portal</span>
+        </a>
+        <button id="reset-sorteio" class="glass-panel flex items-center gap-2 p-3 text-secondary hover:text-accent-color transition-all border-none cursor-pointer" title="Recolocar todas as questões no sorteio" style="border-radius: 12px; color: var(--text-secondary); background: transparent;">
+            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+            <span class="text-sm font-bold">Reiniciar Sorteio</span>
+        </button>
+    </div>
+
+    <!-- Config Button -->
+    <div class="absolute top-8 right-8 z-50">
+        <button id="toggle-config" class="glass-panel p-3 text-secondary hover:text-accent-color transition-all border-none cursor-pointer" title="Abrir Configurações" style="border-radius: 12px; color: var(--text-secondary); background: transparent;">
+            <i data-lucide="settings-2" class="w-5 h-5"></i>
+        </button>
+    </div>
+
+    <!-- MAIN INTERFACE -->
+    <div id="game-view" class="w-full max-w-5xl space-y-10" style="margin-top: 4rem;">
+        <div class="academic-card p-12 md:p-16 rounded-[2rem] relative shadow-2xl">
+            
+            <!-- Status Label -->
+            <div class="flex justify-center mb-10">
+                <span id="status-badge" class="px-3 py-1 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-widest rounded-md border border-slate-200 transition-colors">
+                    Sistema Pronto
+                </span>
+            </div>
+
+            <!-- Question Display -->
+            <div class="min-h-[16rem] md:min-h-[20rem] flex flex-col items-center justify-center text-center">
+                <h1 id="question-display" class="text-3xl md:text-5xl lg:text-6xl font-bold leading-tight md:leading-tight text-slate-900">
+                    Inicie o sorteio acadêmico
+                </h1>
+                
+                <!-- Answer Reveal Area -->
+                <div id="ai-response-container" class="hidden mt-12 p-8 bg-slate-50 border border-slate-200 rounded-2xl text-left w-full animate-in slide-in-from-top-2 duration-300">
+                    <div class="text-xs uppercase font-bold text-slate-400 mb-4 flex items-center gap-2 tracking-wider">
+                        <i data-lucide="info" class="w-4 h-4"></i> Gabarito Registrado
+                    </div>
+                    <p id="ai-response-text" class="text-xl md:text-3xl text-slate-800 leading-relaxed italic font-medium"></p>
+                </div>
+            </div>
+
+            <!-- Timer Circle -->
+            <div id="timer-container" class="hidden flex flex-col items-center my-16">
+                <div class="relative flex items-center justify-center transform scale-150">
+                    <svg class="w-28 h-28 transform -rotate-90">
+                        <circle cx="56" cy="56" r="52" stroke="var(--border-glass)" stroke-width="5" fill="transparent" />
+                        <circle id="progress-ring" cx="56" cy="56" r="52" class="timer-ring timer-accent" stroke-width="5" fill="transparent" 
+                                stroke-dasharray="326.7" stroke-dashoffset="0" stroke-linecap="round" />
+                    </svg>
+                    <span id="timer-text" class="absolute text-2xl font-bold font-mono transition-colors duration-500" style="color: var(--accent-color)">60s</span>
+                </div>
+            </div>
+
+            <div class="mt-12 flex flex-col gap-5 md:gap-6">
+                <!-- Action Buttons After Timer -->
+                <div id="finish-actions" class="hidden flex gap-4">
+                    <button id="skip-btn" class="flex-1 py-5 border-2 border-slate-300 text-slate-600 text-sm md:text-base font-bold rounded-xl hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i> PULAR (REPETIR)
+                    </button>
+                    <button id="reveal-btn" class="flex-[2] py-5 bg-slate-800 hover:bg-slate-900 text-white text-sm md:text-lg font-bold rounded-xl transition-all shadow-md flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i> REVELAR RESPOSTA
+                    </button>
+                </div>
+
+                <!-- Next Question Button (Visible only after reveal) -->
+                <button id="next-btn" class="hidden w-full py-6 bg-slate-100 text-slate-800 hover:bg-slate-200 text-lg md:text-xl font-bold rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-3">
+                    PRÓXIMA QUESTÃO <i data-lucide="arrow-right" class="w-6 h-6"></i>
+                </button>
+                
+                <button id="action-btn" class="w-full py-6 border-4 border-slate-800 text-slate-800 hover:bg-slate-800 hover:text-white text-lg md:text-xl font-bold rounded-[1rem] transition-all active:scale-[0.98]">
+                    SORTEAR QUESTÃO
+                </button>
+            </div>
+        </div>
+        
+        <p class="text-center text-slate-400 text-[11px] font-medium tracking-wide uppercase">
+            Plataforma de Consulta e Verificação
+        </p>
+    </div>
+
+    <!-- CONFIG PANEL -->
+    <div id="config-view" class="hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel w-full max-w-xl max-h-[85vh] rounded-[2rem] p-8 flex flex-col shadow-2xl border border-slate-200 overflow-hidden" style="background: var(--bg-base);">
+            <div class="flex justify-between items-center mb-8 pb-4 border-b border-slate-100">
+                <h2 class="text-lg font-bold flex items-center gap-2" style="color: var(--text-primary); font-family: 'Outfit', sans-serif;">
+                    <i data-lucide="database" class="w-5 h-5 text-slate-400" style="color: var(--accent-color);"></i> Repositório de Dados
+                </h2>
+                <button id="close-config" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto custom-scrollbar space-y-8 pr-2">
+                <section class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <label class="text-xs font-bold text-slate-500 uppercase">Tempo de Resposta</label>
+                        <span id="duration-display" class="text-slate-800 font-mono text-sm">60s</span>
+                    </div>
+                    <input id="timer-duration-input" type="range" min="5" max="300" step="5" value="60" 
+                           class="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer">
+                </section>
+
+                <section class="space-y-4">
+                    <label class="text-xs font-bold text-slate-500 uppercase tracking-wider">Entrada Manual</label>
+                    <div class="space-y-2">
+                        <input id="manual-q" type="text" placeholder="Enunciado da questão" 
+                               class="w-full bg-white border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200">
+                        <input id="manual-a" type="text" placeholder="Resposta/Gabarito" 
+                               class="w-full bg-white border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-200">
+                        <button id="manual-add-btn" class="w-full bg-slate-100 text-slate-700 py-2 rounded-lg text-sm font-bold hover:bg-slate-200 transition-colors">
+                            Adicionar à Memória
+                        </button>
+                    </div>
+                </section>
+
+                <section class="space-y-4 pt-4 border-t border-slate-100">
+                    <div class="flex justify-between items-center">
+                        <span id="q-count" class="text-[10px] font-bold text-slate-400 uppercase">0 Registros</span>
+                        <button id="clear-all" class="text-[10px] text-red-500 hover:underline uppercase font-bold">Excluir Tudo</button>
+                    </div>
+                    <div id="questions-list" class="space-y-2"></div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Array fixo do banco de dados (Painel de Configurações)
+        let questions = JSON.parse(localStorage.getItem('miTeacher_sorteador_qs')) || [];
+        
+        // Array de questões dispoíveis para sorteio (apenas as que ainda não caíram)
+        let availableQuestions = [...questions];
+
+        function saveQuestions() {
+            localStorage.setItem('miTeacher_sorteador_qs', JSON.stringify(questions));
+        }
+
+        let state = 'IDLE'; 
+        let spinInterval = null;
+        let countdownInterval = null;
+        let timeLeft = 60;
+        let maxTime = 60;
+        let selectedItem = null;
+
+        const display = document.getElementById('question-display');
+        const resetSorteioBtn = document.getElementById('reset-sorteio');
+        const revealBtn = document.getElementById('reveal-btn');
+        const skipBtn = document.getElementById('skip-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const finishActions = document.getElementById('finish-actions');
+        const badge = document.getElementById('status-badge');
+        const timerContainer = document.getElementById('timer-container');
+        const timerText = document.getElementById('timer-text');
+        const progressRing = document.getElementById('progress-ring');
+        const configView = document.getElementById('config-view');
+        const questionsList = document.getElementById('questions-list');
+        const aiResponseContainer = document.getElementById('ai-response-container');
+        const aiResponseText = document.getElementById('ai-response-text');
+
+        lucide.createIcons();
+
+        function playBuzzer() {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(200, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(150, ctx.currentTime + 1);
+            gain.gain.setValueAtTime(0.1, ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 1);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 1);
+        }
+
+        function renderQuestions() {
+            questionsList.innerHTML = '';
+            document.getElementById('q-count').innerText = `${questions.length} REGISTROS DISPONÍVEIS`;
+            questions.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center justify-between group';
+                div.innerHTML = `
+                    <div class="flex flex-col pr-4 overflow-hidden text-left">
+                        <span class="text-xs font-semibold text-slate-800">${item.q}</span>
+                        <span class="text-[10px] text-slate-400 italic truncate">${item.a}</span>
+                    </div>
+                    <button onclick="removeItem(${index})" class="text-slate-300 hover:text-red-500 p-1 transition-colors">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+                questionsList.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        window.removeItem = (idx) => { 
+            // Remove do banco fixo
+            const removedQuestion = questions[idx];
+            questions.splice(idx, 1); 
+            saveQuestions();
+            
+            // Tenta remover das disponíveis (se ali ainda não foi sorteada)
+            availableQuestions = availableQuestions.filter(q => q.q !== removedQuestion.q);
+            
+            renderQuestions(); 
+        };
+
+        function updateThemeFromStorage() {
+            const savedTheme = localStorage.getItem('miTeacher_theme') || 'light';
+            if (savedTheme === 'dark') {
+                document.getElementById('app-body').classList.remove('light-theme');
+                document.getElementById('app-body').classList.add('dark-theme');
+            }
+        }
+        updateThemeFromStorage();
+
+        function updateUIColors() {
+            const ratio = timeLeft / maxTime;
+            const hue = ratio * 140; 
+            const color = `hsl(${hue}, 75%, 45%)`;
+            
+            // Reajuste para evitar dark mode overrides nas cores vibrantes do timer
+            if(!document.getElementById('app-body').classList.contains('dark-theme')){
+                progressRing.style.stroke = color;
+                timerText.style.color = color;
+            } else {
+                progressRing.style.stroke = `hsl(${hue}, 85%, 65%)`; // cor mais pálida para fundos escuros
+                timerText.style.color = `hsl(${hue}, 85%, 65%)`; 
+            }
+        }
+
+        function updateState(newState) {
+            state = newState;
+            aiResponseContainer.classList.add('hidden');
+            finishActions.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            btn.classList.remove('hidden');
+
+            switch(state) {
+                case 'IDLE':
+                    badge.innerText = "Sistema Pronto";
+                    badge.className = "px-3 py-1 bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-widest rounded-md border border-slate-200";
+                    btn.innerText = "SORTEAR QUESTÃO";
+                    display.innerText = "Inicie o sorteio acadêmico";
+                    timerContainer.classList.add('hidden');
+                    break;
+
+                case 'SPINNING':
+                    badge.innerText = "Processando Sorteio";
+                    badge.className = "px-3 py-1 bg-amber-50 text-amber-600 text-[10px] font-bold uppercase tracking-widest rounded-md border border-amber-200";
+                    btn.innerText = "INTERROMPER";
+                    display.classList.add('spinning');
+                    timerContainer.classList.add('hidden');
+                    spinInterval = setInterval(() => {
+                        const item = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
+                        display.innerText = item.q;
+                    }, 80);
+                    break;
+
+                case 'STOPPED':
+                    clearInterval(spinInterval);
+                    const qIndex = availableQuestions.findIndex(i => i.q === display.innerText);
+                    if (qIndex !== -1) {
+                        selectedItem = availableQuestions[qIndex];
+                        // Remover apenas do array de disponíveis, NÃO do banco de dados `questions`
+                        availableQuestions.splice(qIndex, 1); 
+                    }
+                    badge.innerText = "Seleção Concluída";
+                    badge.className = "px-3 py-1 bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-widest rounded-md border border-slate-200";
+                    btn.innerText = `INICIAR CRONÓMETRO (${maxTime}s)`;
+                    display.classList.remove('spinning');
+                    timeLeft = maxTime;
+                    updateUIColors();
+                    break;
+
+                case 'COUNTING':
+                    badge.innerText = "Intervalo de Resposta";
+                    badge.className = "px-3 py-1 bg-slate-800 text-white text-[10px] font-bold uppercase tracking-widest rounded-md";
+                    btn.innerText = "CONTANDO...";
+                    btn.disabled = true;
+                    btn.classList.add('opacity-40');
+                    timerContainer.classList.remove('hidden');
+                    startTimer();
+                    break;
+
+                case 'FINISHED':
+                    badge.innerText = "Tempo Encerrado";
+                    badge.className = "px-3 py-1 bg-red-50 text-red-600 text-[10px] font-bold uppercase tracking-widest rounded-md border border-red-200";
+                    btn.classList.add('hidden');
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-40');
+                    finishActions.classList.remove('hidden');
+                    playBuzzer();
+                    break;
+            }
+        }
+
+        function startTimer() {
+            timeLeft = maxTime;
+            timerText.innerText = timeLeft + "s";
+            progressRing.style.strokeDashoffset = 0;
+            updateUIColors();
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                timerText.innerText = timeLeft + "s";
+                progressRing.style.strokeDashoffset = 326.7 - (timeLeft / maxTime) * 326.7;
+                updateUIColors();
+                if (timeLeft <= 0) { 
+                    clearInterval(countdownInterval); 
+                    updateState('FINISHED'); 
+                }
+            }, 1000);
+        }
+
+        btn.onclick = () => {
+            if (questions.length === 0) {
+                return alert("Repositório vazio. Adicione questões no painel (engrenagem no topo direito).");
+            }
+            if (availableQuestions.length === 0 && !['STOPPED', 'COUNTING', 'FINISHED'].includes(state)) {
+                return alert("Todas as questões cadastradas já foram sorteadas! Clique em 'Reiniciar Sorteio' no topo à esquerda.");
+            }
+            if (state === 'IDLE' || state === 'FINISHED') updateState('SPINNING');
+            else if (state === 'SPINNING') updateState('STOPPED');
+            else if (state === 'STOPPED') updateState('COUNTING');
+        };
+
+        revealBtn.onclick = () => {
+            aiResponseContainer.classList.remove('hidden');
+            aiResponseText.innerText = selectedItem.a;
+            finishActions.classList.add('hidden'); 
+            nextBtn.classList.remove('hidden');    
+        };
+
+        skipBtn.onclick = () => {
+            availableQuestions.push(selectedItem);
+            updateState('IDLE');
+        };
+
+        nextBtn.onclick = () => {
+            updateState('IDLE');
+        };
+
+        document.getElementById('toggle-config').onclick = () => { configView.classList.remove('hidden'); renderQuestions(); };
+        document.getElementById('close-config').onclick = () => configView.classList.add('hidden');
+        document.getElementById('clear-all').onclick = () => { 
+            questions = []; 
+            availableQuestions = [];
+            saveQuestions();
+            renderQuestions(); 
+        };
+
+        document.getElementById('manual-add-btn').onclick = () => {
+            const q = document.getElementById('manual-q').value.trim();
+            const a = document.getElementById('manual-a').value.trim();
+            if (q && a) {
+                const newQ = { q, a };
+                questions.push(newQ);
+                availableQuestions.push(newQ);
+                saveQuestions();
+                document.getElementById('manual-q').value = '';
+                document.getElementById('manual-a').value = '';
+                renderQuestions();
+            }
+        };
+
+        document.getElementById('timer-duration-input').oninput = (e) => {
+            maxTime = parseInt(e.target.value);
+            document.getElementById('duration-display').innerText = maxTime + "s";
+            if (state === 'STOPPED') btn.innerText = `INICIAR CRONÓMETRO (${maxTime}s)`;
+        };
+
+        resetSorteioBtn.onclick = () => {
+            availableQuestions = [...questions];
+            updateState('IDLE');
+            alert(`Sorteio reinicializado! ${availableQuestions.length} questões voltaram à gaveta de sorteios.`);
+        }
+
+        renderQuestions();
+    </script>
+</body>
+</html>

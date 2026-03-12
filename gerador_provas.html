@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerador Master de Provas 📄 - MiTeacher</title>
+    
+    <!-- Google Fonts idêntico ao portal -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Link para o sistema de design do portal -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Biblioteca HTML2PDF para impressão robusta -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Biblioteca PDF.js para leitura de PDFs no navegador (client-side) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+
+    <style>
+        body {
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+        }
+
+        /* Configuração de Layout Dividido */
+        .split-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+            max-width: 1600px;
+            margin: 0 auto;
+            width: 100%;
+            flex-grow: 1;
+        }
+
+        /* Painel Lateral Glassmorphism */
+        .control-panel {
+            background: var(--bg-glass);
+            -webkit-backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: 24px;
+            padding: 2rem;
+            box-shadow: var(--card-shadow);
+            display: flex;
+            flex-direction: column;
+            height: fit-content;
+            position: sticky;
+            top: 2rem;
+        }
+
+        /* Folha A4 Digital */
+        .a4-container {
+            background: #ffffff;
+            width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 20mm;
+            position: relative;
+            color: #000;
+            font-family: 'Times New Roman', Times, serif;
+            transition: all 0.3s ease;
+        }
+
+        .workspace-area {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            padding-bottom: 4rem;
+        }
+
+        /* Estilização dos Formulários TailWind para Tema Base */
+        .form-group { margin-bottom: 1.5rem; }
+        .form-label { display: block; font-size: 0.875rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem; }
+        .form-input { 
+            width: 100%; 
+            padding: 0.75rem 1rem; 
+            border: 1px solid var(--border-glass);
+            border-radius: 12px;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 12px;
+            background: var(--accent-color);
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+            margin-top: 1rem;
+        }
+        .btn-action:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 70, 229, 0.3);
+        }
+        .btn-action:disabled {
+            background: var(--text-secondary);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+            opacity: 0.7;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 2px solid var(--border-glass);
+            color: var(--text-primary);
+        }
+        .btn-secondary:hover {
+            background: var(--bg-base);
+            border-color: var(--text-secondary);
+        }
+
+        /* Loading Skeleton Animation para a Folha */
+        .skeleton {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 4px;
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        /* Estilização da Prova Geração */
+        .prova-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 1rem; margin-bottom: 2rem; }
+        .prova-title { font-size: 18pt; font-weight: bold; margin-bottom: 0.5rem; text-transform: uppercase;}
+        .prova-info { display: flex; justify-content: space-between; font-size: 12pt; margin-top: 1rem;}
+        
+        .questao-block { margin-bottom: 2rem; position: relative; }
+        .questao-texto { font-size: 12pt; margin-bottom: 1rem; line-height: 1.5; font-weight: bold;}
+        .alternativas-list { list-style-type: lower-alpha; padding-left: 2rem; margin-bottom: 1rem; }
+        .alternativa-item { font-size: 11pt; margin-bottom: 0.5rem; line-height: 1.4; }
+        .linhas-discursiva { width: 100%; height: 80px; border-bottom: 1px dotted #999; margin-top: 2rem; background: repeating-linear-gradient(transparent, transparent 39px, #ccc 40px); }
+
+        /* Controles flutuantes Ocultos na Impressão */
+        .float-controls {
+            position: absolute;
+            right: -60px;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .questao-block:hover .float-controls {
+            opacity: 1;
+        }
+        .btn-float {
+            background: var(--bg-base);
+            border: 1px solid var(--border-glass);
+            color: var(--accent-color);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+        .btn-float:hover {
+            background: var(--accent-color);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        /* Oculta tudo que não for A4 na hora da impressão */
+        @media print {
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { padding: 0 !important; margin: 0 !important; background: none !important; }
+            .control-panel, .fixed, .blob, .float-controls, #btn-imprimir, #btn-gerar { display: none !important; }
+            .split-layout { display: block !important; margin: 0 !important; padding: 0 !important; }
+            .workspace-area { display: block !important; width: 100% !important; padding: 0 !important; }
+            .a4-container { 
+                box-shadow: none !important; 
+                border-radius: 0 !important;
+                margin: 0 !important; 
+                padding: 15mm 20mm !important; 
+                width: 100% !important;
+                min-height: auto !important;
+            }
+            .questao-block { page-break-inside: avoid; }
+        }
+
+        @media (max-width: 1024px) {
+            .split-layout { grid-template-columns: 1fr; }
+            .control-panel { position: relative; top: 0; }
+            .a4-container { width: 100%; min-height: auto; padding: 2rem; }
+        }
+    </style>
+</head>
+<body id="app-body" class="light-theme">
+
+    <!-- Background Animado -->
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <!-- Voltar -->
+    <div class="fixed top-8 left-8 z-50">
+        <a href="index.html" class="glass-panel flex items-center gap-2 p-3 text-secondary hover:text-accent-color transition-all" style="text-decoration: none; border-radius: 12px; color: var(--text-secondary);">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            <span class="text-sm font-bold">Voltar ao Portal</span>
+        </a>
+    </div>
+
+    <div class="split-layout" style="margin-top: 5rem;">
+        
+        <!-- PAINEL LATERAL: Controles de Geração -->
+        <aside class="control-panel">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center bg-accent">
+                    <i data-lucide="file-text" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <h2 class="text-xl font-bold" style="color: var(--text-primary); font-family: 'Outfit';">Gerador de Prova</h2>
+                    <p class="text-sm" style="color: var(--text-secondary)">Inteligência Artificial (Gemini)</p>
+                </div>
+            </div>
+
+            <!-- CHAVE API GEMINI (Temporária - Necessária para Client-Side IA) -->
+            <div class="form-group">
+                <label class="form-label text-red-500 flex items-center gap-1"><i data-lucide="key" class="w-4 h-4"></i> Chave API do Gemini</label>
+                <input type="password" id="api-key" class="form-input border-red-300" placeholder="Cole sua API Key aqui..." title="Insira sua chave API do Google AI Studio" autocomplete="off">
+            </div>
+            
+            <div class="w-full h-px mb-6 bg-slate-200/20"></div>
+
+            <div class="form-group">
+                <label class="form-label">Tema Principal da Prova</label>
+                <input type="text" id="tema-prova" class="form-input" placeholder="Ex: Revolução Industrial e Consequências" required>
+            </div>
+
+            <!-- CABEÇALHO PERSONALIZADO DA PROVA -->
+            <div class="form-group">
+                <label class="form-label flex items-center gap-1"><i data-lucide="school" class="w-4 h-4"></i> Cabeçalho da Prova</label>
+                <input type="text" id="nome-escola" class="form-input mb-2" placeholder="Nome da Escola (ex: E.E. Professora Maria)" title="Nome da escola">
+                <input type="text" id="nome-disciplina" class="form-input mb-2" placeholder="Disciplina (ex: Ciências Naturais)" title="Nome da disciplina">
+                <input type="text" id="nome-professor" class="form-input" placeholder="Professor(a): (ex: Prof. João Silva)" title="Nome do professor">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Texto Base / Apoio (Opcional)</label>
+                <textarea id="texto-apoio" class="form-input mb-2" rows="3" placeholder="Cole aqui um texto para a IA se basear (Leitura obrigatória da prova)..."></textarea>
+                
+                <!-- Leitor de Arquivo PDF JS client-side -->
+                <label class="form-label text-xs mt-3 flex justify-between items-center" for="pdf-upload">
+                    <span>Ou extraia texto de um Arquivo PDF:</span>
+                    <span id="pdf-status" class="text-indigo-500 font-bold hidden">0%</span>
+                </label>
+                <input type="file" id="pdf-upload" accept="application/pdf" class="form-input text-sm p-2 cursor-pointer border-dashed border-2" title="Selecione um arquivo PDF para extrair o texto de apoio">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="form-group">
+                    <label class="form-label">Turma</label>
+                    <input type="text" id="turma" class="form-input" placeholder="Ex: 1º Ano B">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Dificuldade</label>
+                    <select id="dificuldade" class="form-input" title="Selecione o nível de dificuldade das questões">
+                        <option value="Fácil">Fácil</option>
+                        <option value="Média" selected>Média</option>
+                        <option value="Difícil">Difícil</option>
+                        <option value="Universitário">Universitário</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 border-t border-slate-200/20 pt-4 mt-2">
+                <div class="form-group">
+                    <label class="form-label text-xs">Múltipla Escolha</label>
+                    <input type="number" id="qtd-multipla" class="form-input" min="0" max="10" value="3">
+                </div>
+                <div class="form-group">
+                    <label class="form-label text-xs">Discursivas</label>
+                    <input type="number" id="qtd-discursiva" class="form-input" min="0" max="5" value="2">
+                </div>
+            </div>
+
+            <div class="mt-auto pt-6 flex flex-col gap-3">
+                <button id="btn-gerar" class="btn-action">
+                    <i data-lucide="wand-2" class="w-5 h-5"></i> Gerar Prova Mágica
+                </button>
+                <button id="btn-imprimir" class="btn-action btn-secondary" style="display: none;">
+                    <i data-lucide="printer" class="w-5 h-5"></i> Imprimir PDF Oficial
+                </button>
+            </div>
+        </aside>
+
+        <!-- ÁREA A4: Visualização e Edição da Prova -->
+        <main class="workspace-area">
+            <div id="prova-a4" class="a4-container">
+                <!-- Estado Inicial Vazio -->
+                <div id="empty-state" class="w-full h-full flex flex-col items-center justify-center text-slate-400 opacity-50" style="min-height: 50vh;">
+                    <i data-lucide="file-question" class="w-16 h-16 mb-4"></i>
+                    <p class="text-xl font-bold font-sans">Folha em Branco</p>
+                    <p class="text-sm font-sans mt-2">Preencha os dados e clique em "Gerar Prova" para criar a mágica.</p>
+                </div>
+                
+                <!-- O conteúdo gerado da prova entrará nesta DIV dinamicamente -->
+                <div id="prova-content" class="hidden">
+                    <!-- CABEÇALHO PROFISSIONAL -->
+                    <div class="prova-header">
+                        <!-- Linha 1: Escola e Logo placeholder -->
+                        <div style="text-align:center; margin-bottom: 0.5rem;">
+                            <div id="out-escola" class="prova-title" style="font-size:14pt;">NOME DA ESCOLA</div>
+                        </div>
+
+                        <!-- Linha 2: Título da Avaliação -->
+                        <div style="text-align:center; margin-bottom:0.75rem;">
+                            <div style="font-size:12pt; font-weight:600; text-transform:uppercase;">AVALIAÇÃO — <span id="out-tema">TEMA</span></div>
+                        </div>
+
+                        <!-- Linha 3: Disciplina, Professor, Turma e Pontuação -->
+                        <div style="display:flex; justify-content:space-between; font-size:11pt; border-top:1px solid #000; border-bottom:1px solid #000; padding:0.4rem 0; margin-bottom:1rem;">
+                            <span><strong>Disciplina:</strong> <span id="out-disciplina">_______________</span></span>
+                            <span><strong>Professor(a):</strong> <span id="out-professor">_______________</span></span>
+                            <span><strong>Turma:</strong> <span id="out-turma">___</span></span>
+                            <span><strong>Pontos: ___</strong></span>
+                        </div>
+
+                        <!-- Linha 4: Aluno, Série e Data (preenchidos pelo aluno) -->
+                        <div style="display:flex; justify-content:space-between; font-size:11pt; gap:2rem; margin-bottom:0.5rem;">
+                            <span style="flex:3"><strong>Aluno(a):</strong> _____________________________________________</span>
+                            <span style="flex:1"><strong>Série/Ano:</strong> ________________</span>
+                            <span style="flex:1"><strong>Data:</strong> ___/___/20___</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Texto de Apoio se houver -->
+                    <div id="texto-apoio-box" class="hidden mb-6 p-4 border border-slate-300 rounded" style="font-family: 'Inter', sans-serif; font-size: 10pt; line-height: 1.6;">
+                        <strong><i data-lucide="book-open" class="w-4 h-4 inline mb-1"></i> Leia o texto base para responder às questões:</strong><br><br>
+                        <p id="out-texto-apoio" class="text-justify"></p>
+                    </div>
+
+                    <!-- Lista de Questões -->
+                    <div id="questoes-lista">
+                        <!-- Itens renderizados pela IA aqui -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script Master Client Side -->
+    <script>
+        lucide.createIcons();
+        
+        // Configurar worker do PDF.js (necessário para leitura de PDFs)
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+        
+        // Elementos da DOM
+        const btnGerar = document.getElementById('btn-gerar');
+        const btnImprimir = document.getElementById('btn-imprimir');
+        const apiKeyInput = document.getElementById('api-key');
+        const temaInput = document.getElementById('tema-prova');
+        const textoApoioInput = document.getElementById('texto-apoio');
+        const pdfUploadInput = document.getElementById('pdf-upload');
+        const pdfStatusText = document.getElementById('pdf-status');
+        const turmaInput = document.getElementById('turma');
+        const dificuldadeInput = document.getElementById('dificuldade');
+        const qtdMultiplaInput = document.getElementById('qtd-multipla');
+        const qtdDiscursivaInput = document.getElementById('qtd-discursiva');
+        
+        // Cabeçalho Personalizado
+        const nomeEscolaInput = document.getElementById('nome-escola');
+        const nomeDisciplinaInput = document.getElementById('nome-disciplina');
+        const nomeProfessorInput = document.getElementById('nome-professor');
+        
+        const emptyState = document.getElementById('empty-state');
+        const provaContent = document.getElementById('prova-content');
+        const questoesLista = document.getElementById('questoes-lista');
+
+        let questoesGlobais = [];
+
+        async function geminiCall(payload) {
+            const key = apiKeyInput.value.trim();
+            if (!key) throw new Error("Chave API do Gemini não informada!");
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error?.message || 'Erro na comunicação com a IA');
+            }
+            return await response.json();
+        }
+
+        // Extração de Texto Limpa de PDFs Client-Side
+        async function extractTextFromPDF(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = async function() {
+                    try {
+                        const typedarray = new Uint8Array(this.result);
+                        const pdfDocument = await pdfjsLib.getDocument(typedarray).promise;
+                        let fullText = "";
+                        
+                        pdfStatusText.classList.remove('hidden');
+                        
+                        for (let pageNum = 1; pageNum <= pdfDocument.numPages; pageNum++) {
+                            const page = await pdfDocument.getPage(pageNum);
+                            const textContent = await page.getTextContent();
+                            const pageText = textContent.items.map(item => item.str).join(' ');
+                            fullText += pageText + "\n";
+                            
+                            pdfStatusText.innerText = `Lendo PDF... ${Math.round((pageNum / pdfDocument.numPages) * 100)}%`;
+                        }
+                        
+                        pdfStatusText.innerText = "PDF Extraído com Sucesso!";
+                        setTimeout(() => pdfStatusText.classList.add('hidden'), 3000);
+                        resolve(fullText);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.onerror = reject;
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // Gera a Prova Completa Inicial
+        btnGerar.onclick = async () => {
+            const tema = temaInput.value.trim();
+            if (!tema) return alert("Por favor, preencha o Tema Principal da prova.");
+            if (!apiKeyInput.value.trim()) return alert("Necessário inserir a Chave API do Gemini para prosseguir.");
+
+            const dif = dificuldadeInput.value;
+            const qMult = parseInt(qtdMultiplaInput.value);
+            const qDisc = parseInt(qtdDiscursivaInput.value);
+            
+            let apoioText = textoApoioInput.value.trim();
+            
+            // UI Loading Feedback Starts Early if PDF exists
+            btnGerar.disabled = true;
+            btnGerar.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i> Processando...`;
+            lucide.createIcons();
+
+            try {
+                // Se o usuário selecionou PDF, engole o texto do PDF e soma com o manual (se houver)
+                if(pdfUploadInput.files.length > 0) {
+                    const extractedPdfText = await extractTextFromPDF(pdfUploadInput.files[0]);
+                    apoioText += `\n[TEXTO EXTRAÍDO DO PDF ANEXO]:\n${extractedPdfText}`;
+                }
+
+                if (qMult === 0 && qDisc === 0) throw new Error("Selecione ao menos 1 questão.");
+
+                // Prompt para a API gerar um JSON limpo e válido
+                const promptString = `
+                    Você é uma IA educacional especialista em criar avaliações pedagógicas.
+                    Crie uma prova sobre o tema: "${tema}".
+                    Dificuldade: ${dif}.
+                    ${apoioText ? `Use o seguinte material de apoio como base para as questões: "${apoioText.substring(0, 8000)}"` : ''}
+                    
+                    Gere exatamente ${qMult} questões de Múltipla Escolha (com 4 alternativas cada: a, b, c, d — apenas 1 correta).
+                    Gere exatamente ${qDisc} questões Discursivas (abertas).
+
+                    REGRAS DE SAÍDA OBRIGATÓRIAS:
+                    - Retorne SOMENTE um array JSON válido, sem texto antes ou depois, sem blocos de código markdown.
+                    - Ordene: primeiro as múltipla escolha, depois as discursivas.
+                    - Cada questão siga exatamente este formato (sem comentários):
+                    [
+                      {
+                        "id": 1,
+                        "tipo": "multipla",
+                        "enunciado": "Texto da pergunta aqui?",
+                        "alternativas": ["a) Opção 1", "b) Opção 2", "c) Opção 3", "d) Opção 4"],
+                        "resposta": "b) Opção 2"
+                      },
+                      {
+                        "id": 2,
+                        "tipo": "discursiva",
+                        "enunciado": "Explique o conceito de...",
+                        "alternativas": [],
+                        "resposta": "Resposta esperada com ao menos 2 linhas explicando o conceito."
+                      }
+                    ]
+                `;
+
+                const payload = {
+                    contents: [{ parts: [{ text: promptString }] }],
+                    generationConfig: { 
+                        responseMimeType: "application/json" 
+                    }
+                };
+
+                const startResponse = await geminiCall(payload);
+                const rawJsonContent = startResponse.candidates[0].content.parts[0].text;
+                
+                try {
+                    questoesGlobais = JSON.parse(rawJsonContent);
+                } catch(e) {
+                    throw new Error("A IA devolveu um formato inválido. Tente gerar novamente.");
+                }
+
+                renderizarFolhaA4(
+                    tema,
+                    turmaInput.value.trim() || 'Não informada',
+                    nomeEscolaInput.value.trim(),
+                    nomeDisciplinaInput.value.trim(),
+                    nomeProfessorInput.value.trim()
+                );
+
+            } catch (error) {
+                alert(`Erro: ${error.message}`);
+                console.error(error);
+            } finally {
+                btnGerar.disabled = false;
+                btnGerar.innerHTML = `<i data-lucide="wand-2" class="w-5 h-5"></i> Gerar Prova Mágica`;
+                lucide.createIcons();
+            }
+        };
+
+        // Regera uma Questão Específica mantendo as outras
+        window.regerarQuestao = async (idxAtual) => {
+            const btnRegerar = document.getElementById(`btn-regen-${idxAtual}`);
+            const questionData = questoesGlobais[idxAtual];
+            
+            btnRegerar.innerHTML = `<i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>`;
+            lucide.createIcons();
+
+            const promptString = `
+                Como um educador especialista, gere uma ÚNICA QUESTÃO substituta que avalie o tema "${temaInput.value.trim()}" (Dificuldade: ${dificuldadeInput.value}).
+                Substitua a seguinte questão que foi descartada: "${questionData.enunciado}".
+                Ela DEVE ser do mesmo tipo: ${questionData.tipo}.
+                Se for de múltipla escolha (multipla), crie 4 opções (a, b, c, d) com apenas uma correta.
+
+                RETORNE ESTRITAMENTE EM JSON, formato:
+                {
+                    "id": ${idxAtual},
+                    "tipo": "${questionData.tipo}",
+                    "enunciado": "Novo enunciado gerado...",
+                    "alternativas": ["a) ...", "b) ..."],
+                    "resposta": "a) ..."
+                }
+            `;
+
+            try {
+                const payload = {
+                    contents: [{ parts: [{ text: promptString }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                };
+
+                const swapResponse = await geminiCall(payload);
+                const newData = JSON.parse(swapResponse.candidates[0].content.parts[0].text);
+                
+                // Substituir a velha pela nova
+                questoesGlobais[idxAtual] = newData;
+                
+                // Re-renderizar preservando o cabeçalho personalizado
+                renderizarFolhaA4(
+                    temaInput.value.trim(),
+                    turmaInput.value.trim(),
+                    nomeEscolaInput.value.trim(),
+                    nomeDisciplinaInput.value.trim(),
+                    nomeProfessorInput.value.trim()
+                );
+
+            } catch (error) {
+                alert(`Ao regerar: ${error.message}`);
+                btnRegerar.innerHTML = `<i data-lucide="refresh-cw" class="w-5 h-5"></i>`;
+                lucide.createIcons();
+            }
+        };
+
+        function renderizarFolhaA4(tema, turma, escola, disciplina, professor) {
+            emptyState.classList.add('hidden');
+            provaContent.classList.remove('hidden');
+            btnImprimir.style.display = 'flex';
+
+            // Preenche o cabeçalho da prova
+            document.getElementById('out-tema').textContent = tema;
+            document.getElementById('out-turma').textContent = turma || '___';
+            document.getElementById('out-escola').textContent = escola || 'NOME DA ESCOLA';
+            document.getElementById('out-disciplina').textContent = disciplina || '_______________';
+            document.getElementById('out-professor').textContent = professor || '_______________';
+
+            const apoioBox = document.getElementById('texto-apoio-box');
+            // Texto de apoio é usado apenas pela IA para gerar as questões,
+            // não deve aparecer na prova impressa.
+            apoioBox.classList.add('hidden');
+
+            questoesLista.innerHTML = '';
+            
+            questoesGlobais.forEach((q, index) => {
+                // Força o ID real ser o index atual
+                q.id = index;
+                
+                const blocoQ = document.createElement('div');
+                blocoQ.className = 'questao-block';
+
+                let alternativasHTML = '';
+                if(q.tipo === 'multipla' && q.alternativas && q.alternativas.length > 0) {
+                    alternativasHTML = `<ul class="alternativas-list">`;
+                    q.alternativas.forEach(alt => {
+                        alternativasHTML += `<li class="alternativa-item">${alt}</li>`;
+                    });
+                    alternativasHTML += `</ul>`;
+                }
+
+                let discursivaHTML = '';
+                if(q.tipo !== 'multipla') {
+                    discursivaHTML = `<div class="linhas-discursiva"></div>`;
+                }
+
+                blocoQ.innerHTML = `
+                    <div class="questao-texto">${index + 1}. ${q.enunciado}</div>
+                    ${alternativasHTML}
+                    ${discursivaHTML}
+                    
+                    <div class="float-controls">
+                        <button id="btn-regen-${index}" class="btn-float" onclick="regerarQuestao(${index})" title="Trocar por outra questão equivalente">
+                            <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                `;
+                questoesLista.appendChild(blocoQ);
+            });
+
+            lucide.createIcons();
+        }
+
+        // Feature Impressão via window.print() (confiável em file:// e http://)
+        btnImprimir.onclick = () => {
+            window.print();
+        };
+
+        // Sincronizar tema visual
+        function updateThemeFromStorage() {
+            const savedTheme = localStorage.getItem('miTeacher_theme') || 'light';
+            if (savedTheme === 'dark') {
+                document.getElementById('app-body').classList.remove('light-theme');
+                document.getElementById('app-body').classList.add('dark-theme');
+            }
+        }
+        updateThemeFromStorage();
+        
+        // Recupera Chave Api se houver cache
+        const savedApi = localStorage.getItem('miTeacher_gemini_key');
+        if(savedApi) apiKeyInput.value = savedApi;
+        apiKeyInput.addEventListener('change', (e) => localStorage.setItem('miTeacher_gemini_key', e.target.value));
+
+    </script>
+</body>
+</html>

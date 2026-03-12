@@ -98,6 +98,14 @@ document.addEventListener('DOMContentLoaded', () => {
             icon: 'workspace_premium',
             color: 'linear-gradient(135deg, #f43f5e, #e11d48)',
             url: '#'
+        },
+        {
+            id: 'app_gerador_provas',
+            title: 'Gerador Master de Provas',
+            desc: 'Gere avaliações inteiras em A4 (Múltipla Escolha e Discursivas) através do Gemini baseadas em livros ou PDFs.',
+            icon: 'text_snippet',
+            color: 'linear-gradient(135deg, #d946ef, #a21caf)',
+            url: 'gerador_provas.html'
         }
     ];
 

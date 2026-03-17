@@ -108,13 +108,13 @@
             </div>
 
             <!-- Question Display -->
-            <div class="min-h-[16rem] md:min-h-[20rem] flex flex-col items-center justify-center text-center">
+            <div class="h-[18rem] md:h-[22rem] flex flex-col items-center justify-center text-center overflow-y-auto py-4">
                 <h1 id="question-display" class="text-3xl md:text-5xl lg:text-6xl font-bold leading-tight md:leading-tight text-slate-900">
                     Inicie o sorteio acadêmico
                 </h1>
                 
                 <!-- Answer Reveal Area -->
-                <div id="ai-response-container" class="hidden mt-12 p-8 bg-slate-50 border border-slate-200 rounded-2xl text-left w-full animate-in slide-in-from-top-2 duration-300">
+                <div id="ai-response-container" class="hidden mt-8 p-8 bg-slate-50 border border-slate-200 rounded-2xl text-left w-full">
                     <div class="text-xs uppercase font-bold text-slate-400 mb-4 flex items-center gap-2 tracking-wider">
                         <i data-lucide="info" class="w-4 h-4"></i> Gabarito Registrado
                     </div>
@@ -226,6 +226,7 @@
         let selectedItem = null;
 
         const display = document.getElementById('question-display');
+        const btn = document.getElementById('action-btn'); // <<< botão principal — estava faltando
         const resetSorteioBtn = document.getElementById('reset-sorteio');
         const revealBtn = document.getElementById('reveal-btn');
         const skipBtn = document.getElementById('skip-btn');
